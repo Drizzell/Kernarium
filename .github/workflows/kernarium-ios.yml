@@ -51,7 +51,7 @@ jobs:
           if-no-files-found: error
 
   dependencies:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +62,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .build/dependencies
-          key: ios-deps-${{ hashFiles('dependencies/**', 'tools/rootfs/vulkan/patches/**') }}
+          key: ios-deps-xcode27-${{ hashFiles('dependencies/**', 'tools/rootfs/vulkan/patches/**') }}
       - name: Tools
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -88,7 +88,7 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
   kernel:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
@@ -133,7 +133,7 @@ jobs:
 
   app:
     needs: [boot-base, dependencies, kernel]
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
@@ -144,7 +144,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: .build/dependencies
-          key: ios-deps-${{ hashFiles('dependencies/**', 'tools/rootfs/vulkan/patches/**') }}
+          key: ios-deps-xcode27-${{ hashFiles('dependencies/**', 'tools/rootfs/vulkan/patches/**') }}
           fail-on-cache-miss: true
       - uses: actions/cache/restore@v4
         with:
