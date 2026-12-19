@@ -66,6 +66,10 @@ jobs:
           brew install cmake ninja meson pkg-config autoconf automake gettext libtool gperf groff \
             make coreutils
           xcodebuild -downloadComponent MetalToolchain
+          # Meson, Mako, PyYAML and packaging for Mesa, where the build
+          # scripts look for them (dependencies/README.md, Host prerequisites).
+          python3 -m venv .build/gpu-tools-venv
+          .build/gpu-tools-venv/bin/pip install --quiet meson mako pyyaml packaging
       - name: Prepare and build the iOS device dependencies
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -92,7 +96,9 @@ jobs:
           key: linux-arm64-kernel-${{ hashFiles('kernel/**') }}
       - name: Tools
         if: steps.cache.outputs.cache-hit != 'true'
-        run: brew install make llvm lld coreutils gettext autoconf automake libtool
+        run: |
+          brew install make llvm lld coreutils gettext autoconf automake libtool \
+            cmake ninja meson pkg-config gperf groff
       - name: Kernel host tools (pahole, libelf)
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
