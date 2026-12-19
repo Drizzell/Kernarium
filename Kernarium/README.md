@@ -77,7 +77,10 @@ is in [`../darwin/device/audio/README.md`](../darwin/device/audio/README.md#back
 A Linux guest boots an image from Documents, defaulting to the accepted KDE
 desktop image `kde-20260929-r2.erofs`
 ([`tools/rootfs/desktop`](../tools/rootfs/desktop/README.md)) while keeping any
-previously selected image. An Android guest is a `.kern` bundle in Documents
+previously selected image. An EROFS image with a `NAME.imageboot` policy beside
+it boots by the [image boot](#image-boot) with its data disk `NAME-data.img`
+in Documents (`ImageBoot.swift` owns the policy's keys). An Android guest is a
+`.kern` bundle in Documents
 ([Android README](../android/lineage-24/README.md#apple-consumers-and-guest-bundles))
 holding the read-only system disk and persistent `guest/data.img` (created on
 first launch and reopened thereafter; rebuilding the app or runtime must not
@@ -211,10 +214,10 @@ Kernarium attaches:
   ([orientation](../darwin/device/camera/README.md#orientation));
   `KERNARIUM_CAMERA_SOURCE` selects synthetic, `host:back` (blocks front opens
   while keeping the layout), or no cameras for any other value;
-- Pluggable hardware keyboard, mouse and pointer for the Android and the
-  x86-64 Linux runtime
-  ([`darwin/device/input`](../darwin/device/input/README.md)); the arm64 Linux
-  runtime answers `-ENODEV` and Kernarium uses none of them;
+- Pluggable hardware keyboard, mouse and pointer in every runtime
+  ([`darwin/device/input`](../darwin/device/input/README.md)); Kernarium
+  plugs the keyboard for the whole run and sends the keys by position
+  (`HardwareKeyboard.swift`), and plugs no mouse;
 - Virtio-GPU Metal framebuffer and `ttyS0` mirrored to a terminal view.
 
 Point mode maps safe-area points at 160 DPI; Retina multiplies geometry and DPI

@@ -32,6 +32,12 @@ struct ContentView: View {
                 GuestDisplayView(
                     keyboardVisible: $framebufferKeyboardVisible,
                     scale: EmulatorLauncher.shared.displayScale,
+                    hardwareInput: HardwareKeyboard.shared.input,
+                    // The display holds the hardware keys while the guest
+                    // runs in front; the settings sheet and the serial
+                    // console take them.
+                    hardwareFocus: guestViewMode == .framebuffer
+                        && !settingsPresented && launcher.phase == .running,
                     stylus: EmulatorLauncher.shared.stylus
                 ) { view, geometry in
                     EmulatorLauncher.shared.start(view: view, geometry: geometry)
@@ -757,11 +763,22 @@ private struct PreparedBoot: Sendable {
     /// The data disk's capacity: the runtime creates a missing disk this size
     /// and grows a smaller one to it. 0 leaves an existing disk alone.
     let androidDataGiB: UInt32
+    /// The image shape's capacity and data layout (`ImageBootPolicy`); 0 in
+    /// the other shapes, which do not state them.
+    let imageDataGiB: UInt32
+    let imageDataLayout: UInt32
+
+    /// The paths in `paths`, by the request field each one fills.
+    enum Field: Int {
+        case rootfs, overlay, androidDataDisk, androidRelease, image, imageInit, imageDataDisk
+    }
 
     init(rootfs: URL, overlay: URL) {
-        paths = [rootfs.path, overlay.path, nil, nil]
+        paths = [rootfs.path, overlay.path, nil, nil, nil, nil, nil]
         androidBootMode = .automatic
         androidDataGiB = 0
+        imageDataGiB = 0
+        imageDataLayout = 0
     }
 
     init(
@@ -774,9 +791,22 @@ private struct PreparedBoot: Sendable {
             nil,
             bundle.dataDisk.path,
             bundle.url.path,
+            nil,
+            nil,
+            nil,
         ]
         self.androidBootMode = androidBootMode
         self.androidDataGiB = androidDataGiB
+        imageDataGiB = 0
+        imageDataLayout = 0
+    }
+
+    init(image policy: ImageBootPolicy) {
+        paths = [nil, nil, nil, nil, policy.image.path, policy.initPath, policy.dataDisk.path]
+        androidBootMode = .automatic
+        androidDataGiB = 0
+        imageDataGiB = policy.dataGiB
+        imageDataLayout = policy.dataLayout
     }
 
     func withCPaths<Result>(
@@ -841,11 +871,19 @@ private func runGuest(
         request.gpu_budget_application_mib = gpuBudget.applicationMiB
         request.gpu_budget_engine_mib = gpuBudget.engineMiB
         request.gpu_budget_headroom_mib = gpuBudget.headroomMiB
-        request.rootfs_path = paths[0]
-        request.overlay_path = paths[1]
-        request.android_data_disk_path = paths[2]
-        request.android_release_path = paths[3]
+        typealias Field = PreparedBoot.Field
+        request.rootfs_path = paths[Field.rootfs.rawValue]
+        request.overlay_path = paths[Field.overlay.rawValue]
+        request.android_data_disk_path = paths[Field.androidDataDisk.rawValue]
+        request.android_release_path = paths[Field.androidRelease.rawValue]
         request.android_data_gib = boot.androidDataGiB
+        // The image shape (runtime API 61, data_layout 64): unset in the other
+        // shapes, which the runtime then does not take for an image boot.
+        request.image_path = paths[Field.image.rawValue]
+        request.image_init = paths[Field.imageInit.rawValue]
+        request.data_disk_path = paths[Field.imageDataDisk.rawValue]
+        request.data_gib = boot.imageDataGiB
+        request.data_layout = boot.imageDataLayout
         return withUnsafePointer(to: &request) { pointer in
             kernarium_runtime_loader_run(view, pointer)
         }
@@ -962,7 +1000,8 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
     /// What the Pencil's terms follow: the application's activation and the
     /// resume of a quiesced guest.
     private func observeStylusConditions() {
-        guard stylus != nil else { return }
+        // The hardware keyboard follows the application's activation too, so
+        // the observers are there with or without a Pencil.
         stylusObservers = [
             (UIApplication.willResignActiveNotification, false),
             (UIApplication.didBecomeActiveNotification, true),
@@ -1063,8 +1102,19 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
         let boot: PreparedBoot
         switch selection {
         case let .image(rootfs, _):
-            guard let prepared = prepareImageBoot(rootfs: rootfs) else { return }
-            boot = prepared
+            // An image with a policy beside it brings its own init and data
+            // disk (`ImageBootPolicy`); one whose policy is malformed is not
+            // booted under the overlay instead.
+            var policyError: String?
+            if let policy = ImageBootPolicy.load(for: rootfs, error: &policyError) {
+                boot = PreparedBoot(image: policy)
+            } else if let policyError {
+                print("Kernarium: cannot boot the image: \(policyError)")
+                return
+            } else {
+                guard let prepared = prepareImageBoot(rootfs: rootfs) else { return }
+                boot = prepared
+            }
         case let .bundle(bundle):
             guard let prepared = prepareBundleBoot(bundle: bundle) else { return }
             boot = prepared
@@ -1209,6 +1259,7 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
         if case .booted = event {
             // What the policy applied to the old kernel belongs to a kernel.
             GuestPersistence.shared.background?.guestDidRestart()
+            HardwareKeyboard.shared.guestRestarted()
         }
     }
 
@@ -1236,6 +1287,13 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
                 guestIsAwake: !session.isResumingGuest,
                 heldElsewhere: stylusPausedForSpace || displayCovered
             ).isOpen
+        // The hardware keyboard is plugged for the whole run and takes keys
+        // while the guest is in front: every change the Pencil follows is one
+        // it follows too.
+        HardwareKeyboard.shared.update(
+            running: phase == .running,
+            foreground: applicationActive && !stylusPausedForSpace && !displayCovered
+        )
     }
 
     func applicationActiveChanged(_ active: Bool) {

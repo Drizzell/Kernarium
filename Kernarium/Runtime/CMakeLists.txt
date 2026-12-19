@@ -37,13 +37,9 @@ elseif(_kernarium_artifact_family STREQUAL "mainline-6.18")
 else()
     message(FATAL_ERROR "KernariumRuntime requires the mainline-6.18 or Android 17 artifact")
 endif()
-# The hardware keyboard, mouse and pointer: an Android guest has them, and so
-# does the x86-64 Linux guest, which an application with a keyboard runs.
-if(KERNARIUM_RUNTIME_ANDROID_GUEST OR KERNARIUM_RUNTIME_X86_64_GUEST)
-    set(KERNARIUM_RUNTIME_HARDWARE_INPUT 1)
-else()
-    set(KERNARIUM_RUNTIME_HARDWARE_INPUT 0)
-endif()
+# The hardware keyboard, mouse and pointer: every guest flavour has them, the
+# arm64 Linux guest too, whose application plugs the keyboard while it runs.
+set(KERNARIUM_RUNTIME_HARDWARE_INPUT 1)
 set(KERNARIUM_KERNEL_RELEASE_COMPONENT 6_18)
 set(KERNARIUM_KERNEL_PAGE_VARIANT 4K)
 # The application matches an embedded framework by name before it dares load
