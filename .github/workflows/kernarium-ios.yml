@@ -17,6 +17,9 @@ on:
   workflow_dispatch:
 
 env:
+  # Upstream Git servers (Savannah, freedesktop, GNOME) fail now and then:
+  # every network step goes through retry, three attempts a minute apart.
+  BASH_ENV: .github/workflows/retry.sh
   ANDROID_RELEASE: andarium-1.3
   ANDROID_KERNEL: android-6.18-arm64-4k-20261213-k61867r2-android-arm64
   GIT_AUTHOR_NAME: github-actions[bot]
@@ -73,8 +76,8 @@ jobs:
       - name: Prepare and build the iOS device dependencies
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          dependencies/prepare.sh --product apple-gpu-vulkan-experiment
-          dependencies/prepare.sh --product ios-network
+          retry dependencies/prepare.sh --product apple-gpu-vulkan-experiment
+          retry dependencies/prepare.sh --product ios-network
           dependencies/build-apple-gpu.sh --platform ios
           dependencies/build-ios-network.sh --platform ios
           du -sh .build/dependencies/*
@@ -102,8 +105,8 @@ jobs:
       - name: Kernel host tools (pahole, libelf)
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          dependencies/prepare.sh --product kernel-host-tools
-          dependencies/prepare.sh --archive-manifest dependencies/kernel-host-tools/archives.tsv
+          retry dependencies/prepare.sh --product kernel-host-tools
+          retry dependencies/prepare.sh --archive-manifest dependencies/kernel-host-tools/archives.tsv
           dependencies/build-kernel-host-tools.sh
       - name: Build and publish the arm64 Linux kernel
         if: steps.cache.outputs.cache-hit != 'true'
@@ -113,7 +116,7 @@ jobs:
             -volname kwork "$RUNNER_TEMP/kwork.sparsebundle"
           hdiutil attach "$RUNNER_TEMP/kwork.sparsebundle"
           printf 'UML_KERNEL_SOURCE_DIR=%s\n' /Volumes/kwork/linux >kernel/mainline-6.18/source-location.conf
-          kernel/mainline-6.18/scripts/prepare-source.sh
+          retry kernel/mainline-6.18/scripts/prepare-source.sh
           export PATH="$(brew --prefix llvm)/bin:$(brew --prefix lld)/bin:$PATH"
           kernel/mainline-6.18/build/build-kernel.sh --build /Volumes/kwork/build
           python3 kernel/mainline-6.18/build/publish-artifact.py \
@@ -150,8 +153,8 @@ jobs:
           fail-on-cache-miss: true
       - name: Dependency sources (prefix verification reads them)
         run: |
-          dependencies/prepare.sh --product apple-gpu-vulkan-experiment
-          dependencies/prepare.sh --product ios-network
+          retry dependencies/prepare.sh --product apple-gpu-vulkan-experiment
+          retry dependencies/prepare.sh --product ios-network
       - uses: actions/download-artifact@v4
         with:
           name: boot-base-aarch64
@@ -173,7 +176,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/android" .build/kernel/artifacts
-          gh release download "$ANDROID_RELEASE" --repo imxieyi/Kernarium \
+          retry gh release download "$ANDROID_RELEASE" --repo imxieyi/Kernarium \
             --pattern "$ANDROID_KERNEL.tar.gz" --dir "$RUNNER_TEMP/android"
           tar -xzf "$RUNNER_TEMP/android/$ANDROID_KERNEL.tar.gz" -C "$RUNNER_TEMP/android"
           bundle=$(dirname "$(find "$RUNNER_TEMP/android" -name kernel-artifact.json | head -1)")
