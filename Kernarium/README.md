@@ -81,7 +81,9 @@ previously selected image. An EROFS image with a `NAME.imageboot` policy beside
 it boots by the [image boot](#image-boot) with its data disk `NAME-data.img`
 in Documents (`ImageBoot.swift` owns the policy's keys). The app writes a short
 note, `Kernarium.txt`, into an empty Documents so that Files shows its folder
-(`DocumentsFolder.swift`). An Android guest is a
+(`DocumentsFolder.swift`). A Linux guest's port 22 is forwarded from the
+device's loopback port 2222, which a computer reaches over USB through usbmux
+(`SSHForward.swift`). An Android guest is a
 `.kern` bundle in Documents
 ([Android README](../android/lineage-24/README.md#apple-consumers-and-guest-bundles))
 holding the read-only system disk and persistent `guest/data.img` (created on

@@ -642,7 +642,6 @@ auto forwardGatePublisher(void* context)
     };
 }
 
-#if KERNARIUM_RUNTIME_ANDROID_GUEST
 void setForwardBootEligible(bool eligible)
 {
     const NetworkRead network;
@@ -655,7 +654,6 @@ void setForwardBootEligible(bool eligible)
     if (revision != 0)
         (void)uml_slirp_net_wait_port_forward_gate(network.context, revision);
 }
-#endif
 
 void pauseForwarding()
 {
@@ -1920,6 +1918,10 @@ public:
         setForwardBootEligible(
             active && androidBoot_.kind() != uml::android::RamdiskKind::recovery);
     }
+#else
+    // A Linux guest's forwards listen while it runs: the application's SSH
+    // forward, on the device's loopback.
+    void setRunAttemptActive(bool active) override { setForwardBootEligible(active); }
 #endif
 
     int enter() override
@@ -3371,8 +3373,6 @@ int runtimeSetPortForwards(const kernarium_runtime_port_forward* before,
     const kernarium_runtime_port_forward* after,
     kernarium_runtime_port_forward_state* detail)
 {
-    if (!KERNARIUM_RUNTIME_ANDROID_GUEST)
-        return -ENOTSUP;
     if ((before == nullptr && after == nullptr) ||
         (before != nullptr && before->id == 0) || (after != nullptr && after->id == 0))
         return -EINVAL;
@@ -3421,8 +3421,6 @@ int runtimeSetPortForwards(const kernarium_runtime_port_forward* before,
 
 int runtimeEnablePortForwarding(int enabled)
 {
-    if (!KERNARIUM_RUNTIME_ANDROID_GUEST)
-        return -ENOTSUP;
     std::unique_lock lock(publishedNetwork.forwardsMutex);
     const NetworkRead network;
     if (network.context == nullptr) {
@@ -3444,8 +3442,6 @@ int runtimeEnablePortForwarding(int enabled)
 
 int runtimePortForwardStates(kernarium_runtime_port_forward_state* states, size_t capacity)
 {
-    if (!KERNARIUM_RUNTIME_ANDROID_GUEST)
-        return -ENOTSUP;
     if (states == nullptr && capacity != 0)
         return -EINVAL;
     std::lock_guard lock(publishedNetwork.forwardsMutex);
@@ -3471,8 +3467,6 @@ int runtimePortForwardStates(kernarium_runtime_port_forward_state* states, size_
 
 int runtimeCheckPortForwards()
 {
-    if (!KERNARIUM_RUNTIME_ANDROID_GUEST)
-        return -ENOTSUP;
     const NetworkRead network;
     return network.context == nullptr ? 0 : uml_slirp_net_check_port_forwards(network.context);
 }

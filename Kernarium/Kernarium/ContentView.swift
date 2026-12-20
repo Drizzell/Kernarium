@@ -1081,6 +1081,7 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
             print("Kernarium: cannot load the runtime")
             return
         }
+        if selection.flavor == .linux { SSHForward.apply() }
         // A guest that restarts itself is booted again inside the run; the
         // runtime says when, so the application can show it and apply what
         // belongs to a kernel to the new one.
