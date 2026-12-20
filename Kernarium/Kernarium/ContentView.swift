@@ -854,7 +854,8 @@ private func runGuest(
     vCPUCount: UInt32,
     autoResizeGuest: Bool,
     gpuBudget: GPUBudgetParameters,
-    stylus: Bool
+    stylus: Bool,
+    engine: UInt32
 ) -> Int32 {
     boot.withCPaths { paths in
         var request = kernarium_runtime_boot()
@@ -864,6 +865,7 @@ private func runGuest(
         request.dots_per_inch = dotsPerInch
         request.guest_memory_mib = guestMemoryMiB
         request.guest_processor_count = vCPUCount
+        request.use_jit = engine
         request.android_boot_mode = boot.androidBootMode.rawValue
         request.auto_resize_guest = autoResizeGuest ? 1 : 0
         // The guest's stylus, on an iPad, which can have an Apple Pencil.
@@ -1160,7 +1162,9 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
         // SIGALRM block, which the runtime then reasserts for itself.
         let worker = Thread {
             let result = Self.runThread(stop) {
-                runGuest(
+                let engine = DebuggerJIT.engine(
+                    guestMemoryMiB: guestMemoryMiB, vCPUCount: vCPUCount)
+                return runGuest(
                     view: view,
                     boot: boot,
                     width: width,
@@ -1170,7 +1174,8 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
                     vCPUCount: vCPUCount,
                     autoResizeGuest: autoResizeGuest,
                     gpuBudget: gpuBudget,
-                    stylus: stylusRequested
+                    stylus: stylusRequested,
+                    engine: engine
                 )
             }
             Task { @MainActor in
