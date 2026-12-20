@@ -79,7 +79,9 @@ desktop image `kde-20260929-r2.erofs`
 ([`tools/rootfs/desktop`](../tools/rootfs/desktop/README.md)) while keeping any
 previously selected image. An EROFS image with a `NAME.imageboot` policy beside
 it boots by the [image boot](#image-boot) with its data disk `NAME-data.img`
-in Documents (`ImageBoot.swift` owns the policy's keys). An Android guest is a
+in Documents (`ImageBoot.swift` owns the policy's keys). The app writes a short
+note, `Kernarium.txt`, into an empty Documents so that Files shows its folder
+(`DocumentsFolder.swift`). An Android guest is a
 `.kern` bundle in Documents
 ([Android README](../android/lineage-24/README.md#apple-consumers-and-guest-bundles))
 holding the read-only system disk and persistent `guest/data.img` (created on

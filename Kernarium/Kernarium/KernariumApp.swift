@@ -13,6 +13,8 @@ struct KernariumApp: App {
         // Give it a bounded home in the application's cache directory, here
         // and on a Mac alike.
         MesaShaderCache.configureBeforeFirstUse()
+        // Files shows the application's folder only once it holds something.
+        DocumentsFolder.ensureVisible()
         // The host GL provider selects its driver through the environment
         // when it creates its display, on a runtime thread during boot. The
         // terminal's libghostty copied the environment at its first
